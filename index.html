@@ -99,7 +99,7 @@
 
                     <div class="space-y-2.5">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-blue-400">
-                            <i class="fa-solid fa-bolt mr-1"></i> Tài khoản đăng nhập nhanh:
+                            <i class="fa-solid fa-laptop mr-1"></i> Tài khoản đã đăng nhập trên máy này:
                         </p>
                         <div id="login-quick-accounts" class="space-y-2 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
                             <!-- Rendered dynamically by JS -->
@@ -1704,6 +1704,27 @@ alter publication supabase_realtime add table public.app_store;</pre>
             showLoginScreen();
         }
 
+        const LOCAL_KNOWN_ACCOUNTS_KEY = 'TAM_AUTO_LOCAL_KNOWN_ACCOUNTS';
+
+        function getLocalKnownAccountIds() {
+            try {
+                const raw = localStorage.getItem(LOCAL_KNOWN_ACCOUNTS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function addLocalKnownAccountId(staffId) {
+            if (!staffId) return;
+            const ids = getLocalKnownAccountIds();
+            if (!ids.includes(staffId)) {
+                ids.push(staffId);
+                localStorage.setItem(LOCAL_KNOWN_ACCOUNTS_KEY, JSON.stringify(ids));
+            }
+        }
+
         function showLoginScreen() {
             const screen = document.getElementById('login-screen');
             document.getElementById('login-brand-name').innerText = appState.storeConfig.name.split('-')[0].trim().toUpperCase();
@@ -1711,21 +1732,33 @@ alter publication supabase_realtime add table public.app_store;</pre>
             document.getElementById('login-password').value = '';
             document.getElementById('login-error-box').classList.add('hidden');
 
+            const knownIds = getLocalKnownAccountIds();
+            const localAccounts = appState.staff.filter(st => knownIds.includes(st.id));
+
             const quickList = document.getElementById('login-quick-accounts');
-            quickList.innerHTML = appState.staff.map(st => {
-                const isLocked = st.status === 'Tạm khóa';
-                return `
-                    <button type="button" onclick="quickLoginAs('${st.id}')" class="w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between ${isLocked ? 'bg-navy-950/60 border-rose-900/60 opacity-60' : 'bg-navy-800/80 hover:bg-brand-600/30 border-navy-700 hover:border-blue-400'}">
-                        <div>
-                            <p class="text-xs font-bold text-white">${st.name} <span class="font-mono text-blue-300">(@${st.username})</span></p>
-                            <p class="text-[11px] text-slate-300">${st.role} • MK: <span class="font-mono">${st.password}</span></p>
-                        </div>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isLocked ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">
-                            ${isLocked ? 'Tạm khóa' : 'Chọn'}
-                        </span>
-                    </button>
+            if (!localAccounts.length) {
+                quickList.innerHTML = `
+                    <div class="p-3 rounded-xl border border-navy-800 bg-navy-950/50 text-xs text-slate-400 leading-relaxed">
+                        <i class="fa-solid fa-lock text-blue-400 mr-1"></i>
+                        Chưa có tài khoản nào từng đăng nhập trên thiết bị này. Vui lòng nhập tên đăng nhập và mật khẩu ở khung bên phải.
+                    </div>
                 `;
-            }).join('');
+            } else {
+                quickList.innerHTML = localAccounts.map(st => {
+                    const isLocked = st.status === 'Tạm khóa';
+                    return `
+                        <button type="button" onclick="quickLoginAs('${st.id}')" class="w-full text-left p-2.5 rounded-xl border transition flex items-center justify-between ${isLocked ? 'bg-navy-950/60 border-rose-900/60 opacity-60' : 'bg-navy-800/80 hover:bg-brand-600/30 border-navy-700 hover:border-blue-400'}">
+                            <div>
+                                <p class="text-xs font-bold text-white">${st.name} <span class="font-mono text-blue-300">(@${st.username})</span></p>
+                                <p class="text-[11px] text-slate-300">${st.role}</p>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isLocked ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">
+                                ${isLocked ? 'Tạm khóa' : 'Chọn'}
+                            </span>
+                        </button>
+                    `;
+                }).join('');
+            }
 
             screen.classList.remove('hidden');
         }
@@ -1734,8 +1767,9 @@ alter publication supabase_realtime add table public.app_store;</pre>
             const st = appState.staff.find(s => s.id === staffId);
             if (!st) return;
             document.getElementById('login-username').value = st.username;
-            document.getElementById('login-password').value = st.password;
-            loginWithCredentials(st.username, st.password);
+            const pwInput = document.getElementById('login-password');
+            pwInput.value = '';
+            pwInput.focus();
         }
 
         function handleLoginSubmit(e) {
@@ -1764,6 +1798,7 @@ alter publication supabase_realtime add table public.app_store;</pre>
             errBox.classList.add('hidden');
             currentUser = account;
             localStorage.setItem(SESSION_KEY, currentUser.id);
+            addLocalKnownAccountId(account.id);
             document.getElementById('login-screen').classList.add('hidden');
 
             applyCurrentUserPermissions();
