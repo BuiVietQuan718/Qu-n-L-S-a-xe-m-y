@@ -1449,11 +1449,9 @@ alter publication supabase_realtime add table public.app_store;</pre>
                 const found = appState.staff.find(s => s.id === savedUserId && s.status === 'Đang làm việc');
                 if (found) {
                     currentUser = found;
+                } else {
+                    localStorage.removeItem(SESSION_KEY);
                 }
-            }
-            if (!currentUser && !savedUserId) {
-                currentUser = appState.staff[0];
-                localStorage.setItem(SESSION_KEY, currentUser.id);
             }
         }
 
@@ -1568,6 +1566,8 @@ alter publication supabase_realtime add table public.app_store;</pre>
             if (currentUser) {
                 applyCurrentUserPermissions();
                 renderAllViews();
+            } else {
+                showLoginScreen();
             }
             if (notify) {
                 showToast('Đã đồng bộ dữ liệu mới nhất từ Cloud!', 'success');
