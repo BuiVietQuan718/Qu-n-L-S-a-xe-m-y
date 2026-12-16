@@ -423,9 +423,14 @@
                             </h3>
                             <p class="text-xs text-slate-500">Thêm, chỉnh sửa tên hoặc xóa danh mục phụ tùng (tự động đồng bộ sang toàn bộ kho)</p>
                         </div>
-                        <button onclick="openAddCategoryModal()" class="bg-navy-900 hover:bg-navy-800 text-white font-semibold px-3.5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 transition">
-                            <i class="fa-solid fa-folder-plus text-blue-400"></i> Thêm danh mục mới
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="openImportCategoryExcelModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3.5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-xs transition">
+                                <i class="fa-solid fa-file-excel"></i> Import Excel / CSV
+                            </button>
+                            <button onclick="openAddCategoryModal()" class="bg-navy-900 hover:bg-navy-800 text-white font-semibold px-3.5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 transition">
+                                <i class="fa-solid fa-folder-plus text-blue-400"></i> Thêm danh mục mới
+                            </button>
+                        </div>
                     </div>
 
                     <div id="categories-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
@@ -916,6 +921,55 @@ alter publication supabase_realtime add table public.app_store;</pre>
             <div class="p-4 bg-titan-50 border-t border-titan-200 flex justify-end gap-2 shrink-0">
                 <button type="button" onclick="closeModal('modal-import-excel')" class="px-4 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 hover:bg-titan-100">Hủy</button>
                 <button type="button" id="btn-confirm-excel" disabled onclick="confirmImportExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold">Xác Nhận Import Vào Kho</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4B: IMPORT CATEGORIES FROM EXCEL / CSV -->
+    <div id="modal-import-category-excel" class="fixed inset-0 bg-navy-950/70 backdrop-blur-xs z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-titan-200 flex flex-col max-h-[90vh]">
+            <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <h3 class="font-bold text-base flex items-center gap-2"><i class="fa-solid fa-file-excel text-emerald-400"></i> Import Danh Mục Từ File Excel / CSV</h3>
+                <button onclick="closeModal('modal-import-category-excel')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-5 space-y-4 overflow-y-auto custom-scrollbar flex-1">
+                <div class="bg-titan-50 border border-titan-200 p-3.5 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-bold text-navy-900">1. Tải file mẫu chuẩn định dạng cột</p>
+                        <p class="text-[11px] text-slate-500">Cột: Tên Danh Mục, Dòng Xe Tương Thích, Mô Tả Ngắn</p>
+                    </div>
+                    <button type="button" onclick="downloadCategoryExcelTemplate()" class="bg-navy-900 hover:bg-navy-800 text-white px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-download text-blue-400"></i> Tải Template (.csv)
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-navy-900 mb-1.5">2. Chọn file Excel (.xlsx, .xls) hoặc .csv</label>
+                    <input type="file" id="cat-excel-file-input" accept=".xlsx,.xls,.csv" onchange="handleCategoryExcelFileChange(event)" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-brand-600 hover:file:bg-blue-100 border border-slate-300 rounded-xl p-1.5">
+                </div>
+
+                <div id="cat-excel-preview-section" class="hidden space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-navy-900">3. Xem trước danh mục đọc được:</span>
+                        <span id="cat-excel-preview-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">0 dòng hợp lệ</span>
+                    </div>
+                    <div class="overflow-x-auto border border-titan-200 rounded-xl max-h-52">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-titan-100 text-slate-700 font-bold uppercase sticky top-0">
+                                <tr>
+                                    <th class="p-2">Tên Danh Mục</th>
+                                    <th class="p-2">Dòng Xe Tương Thích</th>
+                                    <th class="p-2">Mô Tả Ngắn</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cat-excel-preview-tbody" class="divide-y divide-titan-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 bg-titan-50 border-t border-titan-200 flex justify-end gap-2 shrink-0">
+                <button type="button" onclick="closeModal('modal-import-category-excel')" class="px-4 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 hover:bg-titan-100">Hủy</button>
+                <button type="button" id="btn-confirm-cat-excel" disabled onclick="confirmImportCategoryExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold">Xác Nhận Import Danh Mục</button>
             </div>
         </div>
     </div>
@@ -2422,6 +2476,96 @@ alter publication supabase_realtime add table public.app_store;</pre>
             renderPartsTable();
             renderDashboard();
             showToast(`Đã Import thành công ${parsedExcelRows.length} phụ tùng vào kho!`, 'success');
+        }
+
+        // Category Excel / CSV Import
+        let parsedCategoryExcelRows = [];
+
+        function openImportCategoryExcelModal() {
+            parsedCategoryExcelRows = [];
+            document.getElementById('cat-excel-file-input').value = '';
+            document.getElementById('cat-excel-preview-section').classList.add('hidden');
+            document.getElementById('btn-confirm-cat-excel').disabled = true;
+            openModal('modal-import-category-excel');
+        }
+
+        function downloadCategoryExcelTemplate() {
+            const csv = "\uFEFFTen Danh Muc,Dong Xe Tuong Thich,Mo Ta Ngan\n" +
+                        "Lọc Gió & Lọc Nhớt,Honda SH / AirBlade / Vario / Exciter,Lọc gió giấy dầu và lọc nhớt chính hãng\n" +
+                        "Đèn & Chiếu Sáng,Tất cả dòng xe số và tay ga,Bóng LED pha cos và xi nhan";
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'Template_DanhMuc_TamAuto.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function handleCategoryExcelFileChange(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                try {
+                    const data = new Uint8Array(ev.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const sheet = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                    parsedCategoryExcelRows = [];
+                    for (let i = 1; i < rows.length; i++) {
+                        const r = rows[i];
+                        if (r && r[0] && String(r[0]).trim()) {
+                            parsedCategoryExcelRows.push({
+                                name: String(r[0]).trim(),
+                                bikes: String(r[1] || 'Tất cả dòng xe').trim(),
+                                desc: String(r[2] || '').trim()
+                            });
+                        }
+                    }
+
+                    document.getElementById('cat-excel-preview-section').classList.remove('hidden');
+                    document.getElementById('cat-excel-preview-badge').innerText = `${parsedCategoryExcelRows.length} dòng hợp lệ`;
+                    document.getElementById('cat-excel-preview-tbody').innerHTML = parsedCategoryExcelRows.map(item => `
+                        <tr>
+                            <td class="p-2 font-bold text-navy-900">${item.name}</td>
+                            <td class="p-2">${item.bikes}</td>
+                            <td class="p-2 text-slate-500">${item.desc}</td>
+                        </tr>
+                    `).join('');
+                    document.getElementById('btn-confirm-cat-excel').disabled = parsedCategoryExcelRows.length === 0;
+                } catch (err) {
+                    showToast('Không thể đọc file Excel/CSV danh mục. Vui lòng kiểm tra định dạng!', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function confirmImportCategoryExcel() {
+            if (!parsedCategoryExcelRows.length) return;
+            let added = 0;
+            let updated = 0;
+            parsedCategoryExcelRows.forEach((item, idx) => {
+                const existing = appState.categories.find(c => c.name.toLowerCase() === item.name.toLowerCase());
+                if (existing) {
+                    existing.bikes = item.bikes || existing.bikes;
+                    existing.desc = item.desc || existing.desc;
+                    updated++;
+                } else {
+                    appState.categories.push({
+                        id: 'CAT-' + Date.now() + '-' + idx,
+                        name: item.name,
+                        bikes: item.bikes,
+                        desc: item.desc
+                    });
+                    added++;
+                }
+            });
+            saveState();
+            closeModal('modal-import-category-excel');
+            renderCategories();
+            renderPartsTable();
+            showToast(`Import danh mục thành công: thêm ${added}, cập nhật ${updated}!`, 'success');
         }
 
         // --- SERVICE ORDERS, EDITING, PRINT & PDF EXPORT ---
