@@ -17,6 +17,8 @@
     <!-- html2canvas & jsPDF for Service Receipt PDF Export -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Supabase JS v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <script>
         tailwind.config = {
@@ -248,6 +250,12 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Supabase Cloud Sync Status Pill -->
+                <div id="sync-status-pill" onclick="syncNowFromCloud()" class="cursor-pointer px-2.5 py-1.5 rounded-xl border border-titan-200 bg-titan-50 text-xs font-semibold flex items-center gap-1.5 transition hover:bg-titan-100" title="Trạng thái đồng bộ Supabase (Nhấn để đồng bộ ngay)">
+                    <i id="sync-status-icon" class="fa-solid fa-cloud text-slate-400"></i>
+                    <span id="sync-status-text" class="hidden sm:inline text-slate-600">Chưa cấu hình Cloud</span>
+                </div>
+
                 <button id="header-btn-new-service" onclick="openNewServiceModal()" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition">
                     <i class="fa-solid fa-plus"></i>
                     <span class="hidden sm:inline">Tạo Phiếu Dịch Vụ</span>
@@ -684,6 +692,63 @@
                             </button>
                         </div>
                     </form>
+                </div>
+
+                <!-- Supabase Sync Configuration Card -->
+                <div class="max-w-3xl bg-white p-6 rounded-2xl border border-titan-200 shadow-xs space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-extrabold text-navy-900 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
+                                Đồng Bộ Dữ Liệu Nhiều Máy (Supabase Cloud)
+                            </h3>
+                            <p class="text-xs text-slate-500">Kết nối Supabase để đồng bộ dữ liệu kho, phiếu dịch vụ, nhân viên theo thời gian thực giữa các máy</p>
+                        </div>
+                        <span id="cfg-sb-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Chưa kết nối</span>
+                    </div>
+
+                    <form onsubmit="saveSupabaseSettings(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Supabase Project URL *</label>
+                            <input type="url" id="cfg-sb-url" required placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Supabase Anon Public Key *</label>
+                                <input type="text" id="cfg-sb-key" required placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Mã Dữ Liệu (Row ID)</label>
+                                <input type="text" id="cfg-sb-row-id" value="main" placeholder="main" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-titan-200 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="syncNowFromCloud(true)" class="px-3.5 py-2 bg-titan-100 hover:bg-titan-200 text-navy-900 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-cloud-arrow-down text-brand-600"></i> Tải từ Cloud
+                                </button>
+                                <button type="button" onclick="pushStateToSupabase(true)" class="px-3.5 py-2 bg-titan-100 hover:bg-titan-200 text-navy-900 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-upload text-emerald-600"></i> Đẩy lên Cloud
+                                </button>
+                            </div>
+                            <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-2">
+                                <i class="fa-solid fa-plug"></i> Lưu &amp; Kết Nối Supabase
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="bg-navy-900 text-slate-200 p-4 rounded-xl text-xs space-y-2">
+                        <p class="font-bold text-blue-400"><i class="fa-solid fa-database mr-1"></i> SQL tạo bảng trên Supabase (chạy 1 lần trong SQL Editor):</p>
+                        <pre class="overflow-x-auto text-[11px] font-mono text-emerald-300 select-all leading-relaxed">create table if not exists public.app_store (
+  id text primary key,
+  data jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table public.app_store disable row level security;
+alter publication supabase_realtime add table public.app_store;</pre>
+                    </div>
                 </div>
             </section>
 
@@ -1160,6 +1225,17 @@
     <script>
         const STORAGE_KEY = 'TAM_AUTO_WAREHOUSE_V3';
         const SESSION_KEY = 'TAM_AUTO_ACTIVE_USER_ID';
+        const SUPABASE_CFG_KEY = 'TAM_AUTO_SUPABASE_CFG';
+
+        // Điền sẵn URL & Anon Key tại đây nếu muốn mọi máy tự động kết nối không cần nhập tay
+        const DEFAULT_SUPABASE_URL = '';
+        const DEFAULT_SUPABASE_ANON_KEY = '';
+        const DEFAULT_SUPABASE_ROW_ID = 'main';
+
+        let supabaseClient = null;
+        let supabaseChannel = null;
+        let syncPushTimer = null;
+        const CLIENT_SYNC_ID = 'client-' + Math.random().toString(36).slice(2, 10);
 
         const DEFAULT_DATA = {
             storeConfig: {
@@ -1381,8 +1457,218 @@
             }
         }
 
-        function saveState() {
+        function saveState(skipCloud = false) {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            if (!skipCloud && supabaseClient) {
+                clearTimeout(syncPushTimer);
+                syncPushTimer = setTimeout(() => {
+                    pushStateToSupabase(false);
+                }, 250);
+            }
+        }
+
+        // --- SUPABASE CLOUD SYNC & REALTIME ---
+        function setSyncStatus(state, text) {
+            const icon = document.getElementById('sync-status-icon');
+            const label = document.getElementById('sync-status-text');
+            const badge = document.getElementById('cfg-sb-badge');
+            if (!icon || !label) return;
+
+            if (state === 'synced') {
+                icon.className = 'fa-solid fa-cloud text-emerald-500';
+                label.innerText = text || 'Đã đồng bộ Cloud';
+                label.className = 'hidden sm:inline text-emerald-700';
+                if (badge) {
+                    badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+                    badge.innerText = 'Đã kết nối';
+                }
+            } else if (state === 'syncing') {
+                icon.className = 'fa-solid fa-arrows-rotate fa-spin text-brand-600';
+                label.innerText = text || 'Đang đồng bộ...';
+                label.className = 'hidden sm:inline text-brand-600';
+            } else if (state === 'error') {
+                icon.className = 'fa-solid fa-cloud-exclamation text-rose-500';
+                label.innerText = text || 'Lỗi đồng bộ';
+                label.className = 'hidden sm:inline text-rose-600';
+                if (badge) {
+                    badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700';
+                    badge.innerText = 'Lỗi kết nối';
+                }
+            } else {
+                icon.className = 'fa-solid fa-cloud text-slate-400';
+                label.innerText = text || 'Chưa cấu hình Cloud';
+                label.className = 'hidden sm:inline text-slate-600';
+                if (badge) {
+                    badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
+                    badge.innerText = 'Chưa kết nối';
+                }
+            }
+        }
+
+        function getSupabaseConfig() {
+            const params = new URLSearchParams(window.location.search);
+            const qUrl = params.get('sb_url');
+            const qKey = params.get('sb_key');
+            const qRow = params.get('sb_row');
+            if (qUrl && qKey) {
+                const fromQuery = { url: qUrl.trim(), key: qKey.trim(), rowId: (qRow || DEFAULT_SUPABASE_ROW_ID).trim() };
+                localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(fromQuery));
+                return fromQuery;
+            }
+            try {
+                const raw = localStorage.getItem(SUPABASE_CFG_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed.url && parsed.key) {
+                        return { url: parsed.url, key: parsed.key, rowId: parsed.rowId || DEFAULT_SUPABASE_ROW_ID };
+                    }
+                }
+            } catch (e) {}
+            if (DEFAULT_SUPABASE_URL && DEFAULT_SUPABASE_ANON_KEY) {
+                return { url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_ANON_KEY, rowId: DEFAULT_SUPABASE_ROW_ID };
+            }
+            return null;
+        }
+
+        function populateSupabaseSettingsForm() {
+            const cfg = getSupabaseConfig();
+            const urlEl = document.getElementById('cfg-sb-url');
+            const keyEl = document.getElementById('cfg-sb-key');
+            const rowEl = document.getElementById('cfg-sb-row-id');
+            if (!urlEl || !keyEl || !rowEl) return;
+            urlEl.value = cfg ? cfg.url : '';
+            keyEl.value = cfg ? cfg.key : '';
+            rowEl.value = cfg ? cfg.rowId : DEFAULT_SUPABASE_ROW_ID;
+        }
+
+        async function saveSupabaseSettings(e) {
+            e.preventDefault();
+            const url = document.getElementById('cfg-sb-url').value.trim();
+            const key = document.getElementById('cfg-sb-key').value.trim();
+            const rowId = document.getElementById('cfg-sb-row-id').value.trim() || DEFAULT_SUPABASE_ROW_ID;
+
+            localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify({ url, key, rowId }));
+            await initAndSyncSupabase(true);
+        }
+
+        function applyRemoteState(remoteData, notify = false) {
+            if (!remoteData || typeof remoteData !== 'object') return;
+            const { _clientSyncId, ...cleanState } = remoteData;
+            if (!cleanState.parts || !cleanState.staff || !cleanState.storeConfig) return;
+
+            appState = cleanState;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+
+            const savedUserId = localStorage.getItem(SESSION_KEY);
+            if (savedUserId) {
+                const found = appState.staff.find(s => s.id === savedUserId && s.status === 'Đang làm việc');
+                if (found) currentUser = found;
+            }
+
+            if (currentUser) {
+                applyCurrentUserPermissions();
+                renderAllViews();
+            }
+            if (notify) {
+                showToast('Đã đồng bộ dữ liệu mới nhất từ Cloud!', 'success');
+            }
+        }
+
+        async function syncNowFromCloud(showNotify = true) {
+            const cfg = getSupabaseConfig();
+            if (!cfg || !supabaseClient) {
+                if (showNotify) showToast('Vui lòng cấu hình Supabase trong mục "Cấu hình Cửa hàng" trước!', 'warning');
+                return;
+            }
+            setSyncStatus('syncing', 'Đang tải...');
+            try {
+                const { data, error } = await supabaseClient
+                    .from('app_store')
+                    .select('data')
+                    .eq('id', cfg.rowId)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                if (data && data.data) {
+                    applyRemoteState(data.data, showNotify);
+                    setSyncStatus('synced', 'Đã đồng bộ Cloud');
+                } else {
+                    await pushStateToSupabase(false);
+                    setSyncStatus('synced', 'Đã khởi tạo Cloud');
+                    if (showNotify) showToast('Đã khởi tạo dữ liệu lên Supabase Cloud!', 'success');
+                }
+            } catch (err) {
+                console.error('Supabase sync load error:', err);
+                setSyncStatus('error', 'Lỗi kết nối Cloud');
+                if (showNotify) showToast('Không thể tải dữ liệu từ Supabase. Kiểm tra URL/Key hoặc bảng app_store!', 'error');
+            }
+        }
+
+        async function pushStateToSupabase(showNotify = false) {
+            const cfg = getSupabaseConfig();
+            if (!cfg || !supabaseClient) {
+                if (showNotify) showToast('Chưa kết nối Supabase!', 'warning');
+                return;
+            }
+            setSyncStatus('syncing', 'Đang lưu Cloud...');
+            try {
+                const payload = { ...appState, _clientSyncId: CLIENT_SYNC_ID };
+                const { error } = await supabaseClient
+                    .from('app_store')
+                    .upsert({
+                        id: cfg.rowId,
+                        data: payload,
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'id' });
+
+                if (error) throw error;
+                setSyncStatus('synced', 'Đã đồng bộ Cloud');
+                if (showNotify) showToast('Đã đẩy toàn bộ dữ liệu lên Supabase Cloud!', 'success');
+            } catch (err) {
+                console.error('Supabase push error:', err);
+                setSyncStatus('error', 'Lỗi lưu Cloud');
+                if (showNotify) showToast('Lỗi khi đẩy dữ liệu lên Supabase!', 'error');
+            }
+        }
+
+        function subscribeSupabaseRealtime(cfg) {
+            if (supabaseChannel && supabaseClient) {
+                supabaseClient.removeChannel(supabaseChannel);
+                supabaseChannel = null;
+            }
+            supabaseChannel = supabaseClient
+                .channel('tam-auto-sync-' + cfg.rowId)
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'app_store', filter: `id=eq.${cfg.rowId}` },
+                    (payload) => {
+                        const row = payload.new;
+                        if (!row || !row.data) return;
+                        if (row.data._clientSyncId === CLIENT_SYNC_ID) return;
+                        applyRemoteState(row.data, true);
+                        setSyncStatus('synced', 'Đã đồng bộ Cloud');
+                    }
+                )
+                .subscribe();
+        }
+
+        async function initAndSyncSupabase(showNotify = false) {
+            const cfg = getSupabaseConfig();
+            if (!cfg || !window.supabase) {
+                supabaseClient = null;
+                setSyncStatus('offline', 'Chưa cấu hình Cloud');
+                return;
+            }
+            try {
+                supabaseClient = window.supabase.createClient(cfg.url, cfg.key);
+                await syncNowFromCloud(showNotify);
+                subscribeSupabaseRealtime(cfg);
+            } catch (err) {
+                console.error('Supabase init error:', err);
+                setSyncStatus('error', 'Lỗi cấu hình');
+                if (showNotify) showToast('URL hoặc Anon Key Supabase không hợp lệ!', 'error');
+            }
         }
 
         function resetAllData() {
@@ -1541,6 +1827,7 @@
             document.getElementById('cfg-store-email').value = cfg.email || '';
             document.getElementById('cfg-store-tax').value = cfg.tax || '';
             document.getElementById('cfg-store-slogan').value = cfg.slogan || '';
+            populateSupabaseSettingsForm();
         }
 
         function saveStoreSettings(e) {
@@ -2955,6 +3242,7 @@
                 renderAllViews();
                 switchTab(getFirstAllowedTab());
             }
+            initAndSyncSupabase(false);
         });
     </script>
 </body>
